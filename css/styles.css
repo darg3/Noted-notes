@@ -259,13 +259,9 @@ button { font-family: inherit; font-size: inherit; cursor: pointer; }
 }
 
 .note-item {
-  padding: 10px 14px;
   border-bottom: 1px solid var(--border);
   cursor: pointer;
 }
-
-.note-item:hover { background: var(--hover); }
-.note-item.active { background: var(--selected); }
 
 .note-item .note-title {
   font-weight: 600;
@@ -527,3 +523,87 @@ dialog input[type="text"] {
 /* Search highlight */
 mark { background: #fff176; color: #1f1f1f; padding: 0 2px; border-radius: 2px; }
 [data-theme="dark"] mark { background: #7c6e00; color: #ececec; }
+
+/* ---------------- Bottom tab bar (mobile) ---------------- */
+.bottom-tabs {
+  display: none;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--bg-elevated);
+  border-top: 1px solid var(--border);
+  z-index: 100;
+  padding-bottom: env(safe-area-inset-bottom);
+  box-shadow: 0 -1px 4px rgba(0, 0, 0, 0.06);
+}
+
+.bottom-tab {
+  flex: 1;
+  background: transparent;
+  border: none;
+  color: var(--fg-muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 4px;
+  min-height: 56px;
+  cursor: pointer;
+  font-size: 11px;
+  transition: color 120ms;
+}
+
+.bottom-tab .tab-icon { font-size: 20px; line-height: 1; }
+.bottom-tab .tab-label { font-size: 11px; letter-spacing: 0.2px; }
+.bottom-tab.active { color: var(--accent); }
+.bottom-tab:active { background: var(--hover); }
+
+/* Mobile-only utility (hidden by default, shown via responsive.css) */
+.mobile-only { display: none; }
+
+/* ---------------- Swipe-to-reveal on note items ---------------- */
+.notes-list .note-item {
+  position: relative;
+  overflow: hidden;
+  padding: 0;
+  touch-action: pan-y;
+}
+
+.note-item-inner {
+  position: relative;
+  padding: 10px 14px;
+  background: var(--bg);
+  z-index: 1;
+  transition: transform 200ms ease;
+  will-change: transform;
+}
+
+.note-item:hover .note-item-inner { background: var(--hover); }
+.note-item.active .note-item-inner { background: var(--selected); }
+
+.note-item.swiping .note-item-inner { transition: none; }
+.note-item.swipe-open .note-item-inner { transform: translateX(-128px); }
+
+.note-swipe-actions {
+  position: absolute;
+  top: 0; right: 0; bottom: 0;
+  width: 128px;
+  display: flex;
+  z-index: 0;
+}
+
+.note-swipe-actions button {
+  flex: 1;
+  border: none;
+  color: #fff;
+  font-size: 18px;
+  cursor: pointer;
+  padding: 0;
+}
+
+.note-swipe-actions .fav-action { background: #ca8a04; }
+.note-swipe-actions .del-action { background: #dc2626; }
+.note-swipe-actions .restore-action { background: #059669; }
+

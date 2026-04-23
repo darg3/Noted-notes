@@ -1,4 +1,4 @@
-/* Collapsible sidebar support */
+/* Collapsible sidebar support (desktop) */
 body.sidebar-collapsed #app {
   grid-template-columns: 0 var(--notes-list-w) 1fr;
 }
@@ -12,30 +12,138 @@ body.sidebar-collapsed .sidebar { display: none; }
   }
 }
 
-/* Mobile: single column with view switching */
+/* ---------------- Mobile (≤720px) ---------------- */
 @media (max-width: 720px) {
+  :root {
+    --topbar-h: 52px;
+  }
+
+  /* Prevent iOS auto-zoom on input focus (triggers if font-size < 16px) */
+  input, textarea, select, button { font-size: 16px; }
+
+  /* Single-column app, view-switched via data-mobile-view */
   #app {
     grid-template-columns: 1fr;
     grid-template-rows: var(--topbar-h) 1fr;
     grid-template-areas:
       "top"
       "main";
+    padding-top: env(safe-area-inset-top);
   }
 
   .sidebar, .notes-list-pane, .editor-pane {
     grid-area: main;
+    padding-bottom: 72px; /* make room for bottom-tabs */
   }
 
-  /* default to notes list view */
-  .sidebar, .editor-pane { display: none; }
+  .editor-pane { padding-bottom: 0; } /* editor uses its own footer/actions */
 
+  /* Default view on load = notes list */
+  .sidebar, .editor-pane { display: none; }
   body[data-mobile-view="sidebar"] .sidebar { display: block; }
   body[data-mobile-view="sidebar"] .notes-list-pane { display: none; }
-
   body[data-mobile-view="editor"] .editor-pane { display: flex; }
   body[data-mobile-view="editor"] .notes-list-pane { display: none; }
 
-  .search-wrap { max-width: none; }
+  /* Top bar: compact */
+  .topbar {
+    padding: 0 10px;
+    gap: 6px;
+  }
+  .search-wrap { max-width: none; flex: 1; }
   #sort-select { display: none; }
   .brand { display: none; }
+  #sidebar-toggle { display: none; } /* replaced by bottom tabs */
+  #new-note-btn { display: none; }   /* replaced by New tab */
+
+  /* Bigger touch targets */
+  .icon-btn,
+  .primary-btn,
+  .secondary-btn,
+  .danger-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 10px 14px;
+  }
+
+  .inline-btn {
+    min-height: 36px;
+    min-width: 36px;
+    padding: 6px 10px;
+    font-size: 18px;
+  }
+
+  /* Search input taller for thumbs */
+  #search-input {
+    padding: 10px 14px;
+    font-size: 16px;
+  }
+
+  /* Sidebar — feel more like a list on mobile */
+  .sidebar {
+    padding: 6px 0;
+    overflow-y: auto;
+  }
+  .nav-list li {
+    padding: 12px 16px;
+    font-size: 15px;
+  }
+  .sidebar-heading {
+    padding: 10px 16px 6px;
+    font-size: 12px;
+  }
+
+  /* Always-visible folder actions on mobile (no hover on touch) */
+  .folder-item .folder-actions { display: inline-flex !important; }
+  .folder-actions .inline-btn { min-height: 36px; min-width: 36px; }
+
+  /* Notes list header */
+  .notes-list-header { padding: 12px 14px; font-size: 15px; }
+
+  /* Note item typography on mobile */
+  .note-item-inner { padding: 14px 16px; }
+  .note-item .note-title { font-size: 15px; }
+  .note-item .note-snippet { font-size: 13px; }
+
+  /* Editor header */
+  .editor-toolbar-row { padding: 8px 10px 4px; gap: 4px; }
+  #note-title { font-size: 20px; }
+
+  .editor-meta {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 8px 12px 10px;
+  }
+
+  /* Quill bubble theme fills available space nicely on mobile */
+  .ql-editor { padding: 14px 16px; font-size: 16px; }
+
+  /* Footer — stack on narrow phones */
+  .editor-footer { flex-wrap: wrap; gap: 6px; }
+
+  /* Mobile-only visibility */
+  .mobile-only { display: inline-flex !important; }
+
+  /* Show bottom tabs on mobile */
+  .bottom-tabs { display: flex; }
+
+  /* Hide bottom tabs while actively editing a note (more writing space) */
+  body[data-mobile-view="editor"] .bottom-tabs { display: none; }
+
+  /* Dialog sizing */
+  dialog { min-width: calc(100vw - 40px); max-width: calc(100vw - 40px); }
+
+  /* Toast sits above the bottom tab bar */
+  .toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  body[data-mobile-view="editor"] .toast { bottom: 20px; }
+
+  /* Trash actions bar visible above keyboard/tabs */
+  .trash-actions { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+}
+
+/* Very narrow phones */
+@media (max-width: 360px) {
+  .bottom-tab .tab-label { font-size: 10px; }
+  .editor-actions .icon-btn { padding: 8px 10px; }
 }
