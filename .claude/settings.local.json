@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node tests/check-imports.mjs)",
+      "Bash(node tests/run-tests.mjs)"
+    ]
+  }
+}

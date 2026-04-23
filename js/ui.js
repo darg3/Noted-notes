@@ -1,3 +1,17 @@
+// =====================================================================
+// ui.js
+// ---------------------------------------------------------------------
+// Pure DOM rendering. Every export is a function that takes the current
+// `state` (and a `handlers` bag for user actions) and writes into known
+// container elements in index.html. Nothing here owns state or talks to
+// IndexedDB — that's main.js / db.js.
+//
+// Render strategy: replace innerHTML on a single container per render
+// pass. The data volumes are small (a few thousand notes max) and the
+// markup per row is simple, so this is plenty fast and keeps the code
+// trivial. No virtual DOM, no diffing.
+// =====================================================================
+
 import {
   formatDate,
   formatDateFull,
@@ -5,9 +19,11 @@ import {
   escapeHtml,
   highlight,
 } from './utils.js';
+import { attachNoteItemSwipe } from './mobile.js';
 
 // ---------- Sidebar ----------
 
+/** Top-level sidebar render: the four sub-renderers each own one section. */
 export function renderSidebar(state, handlers) {
   renderViews(state);
   renderFolders(state, handlers);
@@ -29,6 +45,8 @@ function renderFolders(state, handlers) {
   if (!container) return;
   container.innerHTML = '';
 
+  // Group folders by parent so we can render the tree depth-first.
+  // '__root__' bucket holds all top-level folders.
   const byParent = new Map();
   for (const f of state.folders) {
     const k = f.parentId || '__root__';
@@ -36,6 +54,10 @@ function renderFolders(state, handlers) {
     byParent.get(k).push(f);
   }
 
+  // Recursive walk: render each folder, then its children (depth+1).
+  // The `+` (add subfolder) button is hidden once depth reaches 2 to
+  // enforce the 3-level cap (root + 2 nested) — the cap is also
+  // enforced server-side in main.js's onAddSubfolder.
   const walk = (parentId, depth) => {
     const children = byParent.get(parentId || '__root__') || [];
     children.sort((a, b) => a.name.localeCompare(b.name));
@@ -69,7 +91,10 @@ function renderFolders(state, handlers) {
         });
       });
 
-      // Drop target for notes
+      // Folder rows are drop targets — dragging a note onto a folder
+      // moves it. Note rows set `application/x-note-id` on dragstart;
+      // we only highlight when that exact MIME type is present so we
+      // ignore other drags (text selections, files, etc.).
       li.addEventListener('dragover', (e) => {
         if (e.dataTransfer && e.dataTransfer.types.includes('application/x-note-id')) {
           e.preventDefault();
@@ -91,7 +116,8 @@ function renderFolders(state, handlers) {
     }
   };
 
-  // "No folder" pseudo-folder for unassigned
+  // Render a "No folder" pseudo-row so the user has a drop target for
+  // un-foldering a note (and a way to view notes that aren't in any folder).
   const unassignedLi = document.createElement('li');
   unassignedLi.innerHTML = `<span>📂 No folder</span>`;
   if (state.currentView === 'folder' && state.currentFolderId === null) unassignedLi.classList.add('active');
@@ -121,6 +147,9 @@ function renderTags(state, handlers) {
   if (!container) return;
   container.innerHTML = '';
 
+  // Tags aren't a first-class entity; they're derived from the union of
+  // every (non-trashed) note's `tags` array. We rebuild this on every
+  // sidebar render — cheap at our scale, avoids any cache-invalidation work.
   const tagCounts = new Map();
   for (const n of state.notes) {
     if (n.isDeleted) continue;
@@ -166,6 +195,13 @@ function setCount(key, n) {
 
 // ---------- Notes list ----------
 
+/**
+ * Render the middle pane: a row per note, each with title, snippet,
+ * timestamp, tags, and (mobile-only) swipe-to-reveal action buttons.
+ *
+ * `visibleNotes` is pre-filtered + pre-sorted by main.js — this
+ * function does no filtering of its own.
+ */
 export function renderNotesList(state, handlers, visibleNotes) {
   const list = document.getElementById('notes-list');
   const title = document.getElementById('notes-list-title');
@@ -203,25 +239,57 @@ export function renderNotesList(state, handlers, visibleNotes) {
     const titleHtml = highlight(n.title || 'Untitled', state.query);
     const star = n.isFavorite ? '⭐ ' : '';
 
+    const swipeActionsHtml = n.isDeleted
+      ? `
+        <button class="restore-action" data-action="restore" aria-label="Restore">↩</button>
+        <button class="del-action" data-action="purge" aria-label="Delete permanently">🗑</button>
+      `
+      : `
+        <button class="fav-action" data-action="favorite" aria-label="Toggle favorite">${n.isFavorite ? '★' : '☆'}</button>
+        <button class="del-action" data-action="delete" aria-label="Delete">🗑</button>
+      `;
+
     li.innerHTML = `
-      <div class="note-title">${star}${titleHtml}</div>
-      <div class="note-snippet">${snippet}</div>
-      <div class="note-meta">
-        <span>${formatDate(n.modifiedAt)}</span>
-        ${tagsHtml}
+      <div class="note-swipe-actions">${swipeActionsHtml}</div>
+      <div class="note-item-inner">
+        <div class="note-title">${star}${titleHtml}</div>
+        <div class="note-snippet">${snippet}</div>
+        <div class="note-meta">
+          <span>${formatDate(n.modifiedAt)}</span>
+          ${tagsHtml}
+        </div>
       </div>
     `;
 
+    // Trashed notes can't be dragged into folders. Live notes use a
+    // custom MIME so folder drop targets can recognize them and ignore
+    // unrelated drags (file uploads, text selections, etc.).
     li.draggable = !n.isDeleted;
-    li.addEventListener('click', () => handlers.onSelectNote(n.id));
     li.addEventListener('dragstart', (e) => {
       if (e.dataTransfer) {
         e.dataTransfer.setData('application/x-note-id', n.id);
-        // Firefox requires some data on at least one standard type to initiate drag
         e.dataTransfer.setData('text/plain', n.title || 'note');
         e.dataTransfer.effectAllowed = 'move';
       }
     });
+
+    // Wire swipe action buttons
+    li.querySelectorAll('.note-swipe-actions button').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const action = btn.dataset.action;
+        if (action === 'favorite') handlers.onToggleFavorite(n.id);
+        else if (action === 'delete') handlers.onSoftDeleteNote(n.id);
+        else if (action === 'restore') handlers.onRestoreNote(n.id);
+        else if (action === 'purge') handlers.onPurgeNote(n.id);
+      });
+    });
+
+    // Mobile swipe-to-reveal gesture and tap-to-select. The gesture
+    // lives in mobile.js; we just hand it the row + the foreground
+    // element + a tap callback.
+    const inner = li.querySelector('.note-item-inner');
+    attachNoteItemSwipe(li, inner, () => handlers.onSelectNote(n.id));
 
     list.appendChild(li);
   }
@@ -239,7 +307,15 @@ function listTitleFor(state) {
   return 'All Notes';
 }
 
+/**
+ * Two-line preview for a note row. When a search query is active, we
+ * try to start the snippet near the first match (with an ellipsis
+ * prefix if we cropped the start) and highlight the match. Otherwise
+ * just show the first 160 plaintext characters.
+ */
 function buildSnippet(note, query) {
+  // Prefer rich-text content; fall back to markdown for notes that were
+  // only ever edited in markdown mode.
   const plain = stripHtml(note.content || '').trim() || (note.contentMarkdown || '').trim();
   if (!plain) return '<span class="muted">Empty note</span>';
   if (query) {
@@ -255,17 +331,25 @@ function buildSnippet(note, query) {
 
 // ---------- Editor surface ----------
 
+/**
+ * Render the *chrome* around the editor (title input, favorite/mode
+ * buttons, folder picker, tag chips, footer timestamps). The actual
+ * editable surface is owned by editor.js (Quill / textarea); main.js
+ * pours content into it via editor.setMode() when the selection changes.
+ */
 export function renderEditorShell(state, handlers) {
   const emptyEl = document.getElementById('editor-empty');
   const container = document.getElementById('editor-container');
   const trashActions = document.getElementById('trash-actions');
 
+  // No note selected → show the empty-state placeholder.
   if (!state.selectedNoteId) {
     emptyEl.classList.remove('hidden');
     container.classList.add('hidden');
     return;
   }
 
+  // Selected note disappeared (purged?) → also fall back to empty state.
   const note = state.notes.find((n) => n.id === state.selectedNoteId);
   if (!note) {
     emptyEl.classList.remove('hidden');
@@ -276,6 +360,8 @@ export function renderEditorShell(state, handlers) {
   emptyEl.classList.add('hidden');
   container.classList.remove('hidden');
 
+  // Don't clobber the title input while the user is typing in it —
+  // the autosave roundtrip would otherwise reset their caret position.
   const titleEl = document.getElementById('note-title');
   if (document.activeElement !== titleEl) {
     titleEl.value = note.title || '';
@@ -313,10 +399,16 @@ export function renderEditorShell(state, handlers) {
   }
 }
 
+/**
+ * Build the folder dropdown shown in the editor's meta row. Indents
+ * nested folders with "— " prefixes since `<option>` doesn't honor CSS
+ * padding — this is the cheapest way to show hierarchy.
+ */
 function renderFolderSelect(state, note) {
   const sel = document.getElementById('folder-select');
   sel.innerHTML = '';
 
+  // Empty value is "no folder"; matches `note.folderId === null`.
   const noneOpt = document.createElement('option');
   noneOpt.value = '';
   noneOpt.textContent = '— No folder —';
@@ -382,6 +474,11 @@ export function updateWordCount(stats) {
   el.textContent = `${stats.words} words · ${stats.chars} chars · ${stats.minutes} min read`;
 }
 
+/**
+ * Apply a theme by setting the `data-theme` body attribute. CSS in
+ * styles.css scopes color variables under `[data-theme="dark"]`, so
+ * the change propagates without us touching individual elements.
+ */
 export function applyTheme(theme) {
   document.body.setAttribute('data-theme', theme);
   const btn = document.getElementById('theme-toggle');
