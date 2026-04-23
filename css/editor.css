@@ -1,0 +1,59 @@
+/* Quill overrides to match app theme */
+
+.ql-toolbar.ql-snow {
+  border: none !important;
+  border-bottom: 1px solid var(--border) !important;
+  background: var(--bg-elevated);
+  padding: 6px 12px !important;
+}
+
+.ql-container.ql-snow {
+  border: none !important;
+  font-size: 15px;
+  font-family: inherit;
+}
+
+.ql-editor {
+  min-height: 200px;
+  padding: 16px 20px;
+  color: var(--fg);
+  line-height: 1.6;
+}
+
+.ql-editor.ql-blank::before {
+  color: var(--fg-muted);
+  font-style: normal;
+}
+
+/* Dark mode adjustments for Quill toolbar */
+[data-theme="dark"] .ql-toolbar.ql-snow .ql-stroke { stroke: var(--fg); }
+[data-theme="dark"] .ql-toolbar.ql-snow .ql-fill { fill: var(--fg); }
+[data-theme="dark"] .ql-toolbar.ql-snow .ql-picker-label { color: var(--fg); }
+[data-theme="dark"] .ql-toolbar.ql-snow .ql-picker-options {
+  background: var(--bg-elevated);
+  border-color: var(--border-strong);
+  color: var(--fg);
+}
+[data-theme="dark"] .ql-snow .ql-tooltip { background: var(--bg-elevated); color: var(--fg); border-color: var(--border-strong); box-shadow: var(--shadow); }
+[data-theme="dark"] .ql-snow .ql-tooltip input[type=text] { background: var(--bg-sunken); color: var(--fg); border-color: var(--border); }
+
+.ql-snow .ql-tooltip { z-index: 10; }
+
+/* Code blocks */
+.ql-editor pre.ql-syntax,
+.ql-editor pre {
+  background: var(--bg-sunken);
+  color: var(--fg);
+  border-radius: var(--radius);
+  padding: 12px;
+  overflow-x: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.ql-editor blockquote {
+  border-left: 3px solid var(--border-strong);
+  padding-left: 12px;
+  color: var(--fg-muted);
+}
+
+.ql-editor a { color: var(--accent); }

@@ -1,0 +1,41 @@
+/* Collapsible sidebar support */
+body.sidebar-collapsed #app {
+  grid-template-columns: 0 var(--notes-list-w) 1fr;
+}
+body.sidebar-collapsed .sidebar { display: none; }
+
+/* Tablet: narrower columns */
+@media (max-width: 1024px) {
+  :root {
+    --sidebar-w: 180px;
+    --notes-list-w: 260px;
+  }
+}
+
+/* Mobile: single column with view switching */
+@media (max-width: 720px) {
+  #app {
+    grid-template-columns: 1fr;
+    grid-template-rows: var(--topbar-h) 1fr;
+    grid-template-areas:
+      "top"
+      "main";
+  }
+
+  .sidebar, .notes-list-pane, .editor-pane {
+    grid-area: main;
+  }
+
+  /* default to notes list view */
+  .sidebar, .editor-pane { display: none; }
+
+  body[data-mobile-view="sidebar"] .sidebar { display: block; }
+  body[data-mobile-view="sidebar"] .notes-list-pane { display: none; }
+
+  body[data-mobile-view="editor"] .editor-pane { display: flex; }
+  body[data-mobile-view="editor"] .notes-list-pane { display: none; }
+
+  .search-wrap { max-width: none; }
+  #sort-select { display: none; }
+  .brand { display: none; }
+}
